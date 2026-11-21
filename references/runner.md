@@ -12,7 +12,8 @@ The main thread dispatches you via the Agent tool. The prompt contains a YAML-li
 REVIEW_ID: <string, format "{unix_ts}-{8-digit}">
 REPO_ROOT: <absolute path, validated by main>
 OPERATION: initial | resume | fresh-exec
-AGY_MODEL: <e.g. gemini-4-argon-high>  # the model agy CLI launches
+AGY_MODEL: <e.g. gemini-4-neon-xhigh>  # the model agy CLI launches
+AGY_EFFORT: <optional, e.g. xhigh for gemini-4-neon-xhigh; omit --effort flag when absent, empty, or none>
 RUNNER_CONTRACT_PATH: <absolute path to scripts/runner_contract.py>
 PROMPT_BODY_PATH: <absolute path to file containing the review prompt body WITHOUT the session marker; main writes this before dispatch>
 ORIGINAL_PROMPT_BODY_PATH: <absolute path to immutable initial review prompt body>
@@ -130,7 +131,7 @@ For `OPERATION=initial` and `OPERATION=fresh-exec`:
 ```bash
 cd "${REPO_ROOT}" && timeout 2400 agy --print "$(cat /tmp/agy-prompt-${REVIEW_ID}.md)" \
   --add-dir "${REPO_ROOT}" \
-  --model ${AGY_MODEL} --effort high \
+  --model ${AGY_MODEL} --effort ${AGY_EFFORT} \
   --mode plan --dangerously-skip-permissions \
   --output-format json --print-timeout 40m \
   > /tmp/agy-stdout-${REVIEW_ID}.jsonl \
@@ -150,7 +151,7 @@ bound `${RECOVERY_CONVERSATION_ID}` to `--conversation`:
 cd "${REPO_ROOT}" && timeout 2400 agy --print "$(cat /tmp/agy-recovery-prompt-${REVIEW_ID}.md)" \
   --conversation ${RECOVERY_CONVERSATION_ID} \
   --add-dir "${REPO_ROOT}" \
-  --model ${AGY_MODEL} --effort high \
+  --model ${AGY_MODEL} --effort ${AGY_EFFORT} \
   --mode plan --dangerously-skip-permissions \
   --output-format json --print-timeout 40m \
   > /tmp/agy-stdout-${REVIEW_ID}.jsonl \
@@ -175,7 +176,7 @@ For `OPERATION=resume`:
 cd "${REPO_ROOT}" && timeout 2400 agy --print "$(cat /tmp/agy-resume-prompt-${REVIEW_ID}.md)" \
   --conversation ${AGY_CONVERSATION_ID} \
   --add-dir "${REPO_ROOT}" \
-  --model ${AGY_MODEL} --effort high \
+  --model ${AGY_MODEL} --effort ${AGY_EFFORT} \
   --mode plan --dangerously-skip-permissions \
   --output-format json --print-timeout 40m \
   > /tmp/agy-stdout-${REVIEW_ID}.jsonl \
@@ -187,7 +188,7 @@ python3 -c "import sys, json; print(json.load(sys.stdin).get('response', ''))" <
 exit "$agy_rc"
 ```
 
-Substitute literal values for every `${...}` placeholder before invoking Bash — they are template placeholders, not shell variables.
+Substitute literal values for every `${...}` placeholder before invoking Bash — they are template placeholders, not shell variables. Pass `--effort ${AGY_EFFORT}` only when `AGY_EFFORT` is provided and non-empty (and not `none`); omit the `--effort ${AGY_EFFORT}` flag completely when `AGY_EFFORT` is absent, empty, or `none` (or when `AGY_MODEL` was overridden to a non-`xhigh` model while `AGY_EFFORT` is `xhigh`, since `agy` rejects mismatched `--model`/`--effort` combinations).
 
 `agy --print` requires the prompt as an argument. Do NOT pipe the prompt on stdin and do NOT pass a positional `-`: agy 1.1.12 does not consume that stdin as the prompt and may return its generic greeting with exit 0. The quoted command substitution expands to one argument; prompt contents are not re-evaluated as shell syntax. For resume, use `--conversation <UUID>` by itself — do NOT combine it with `--continue`, which selects the most recent conversation instead of naming the intended one.
 

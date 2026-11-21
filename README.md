@@ -3,7 +3,7 @@
 Codex skill for adversarial AI code and plan review.
 
 By default, one AI writes the code (Codex master) and another tears it apart
-(Antigravity `gemini-4-argon-high`, high effort reviewer). Add `self` when the
+(Antigravity `gemini-4-neon-xhigh`, xhigh effort reviewer). Add `self` when the
 current Codex thread should perform the adversarial review itself without
 launching `agy` or a reviewer subagent.
 
@@ -17,7 +17,7 @@ in production, not what might be nice to improve.
 This is a Codex skill. `SKILL.md` dispatches either to the self-review workflow
 in `references/self-review.md`, or to `references/runner.md` plus a
 standard-library Python contract validator for reviews through Antigravity CLI
-(agy) (model `gemini-4-argon-high`, reasoning effort `high`).
+(agy) (model `gemini-4-neon-xhigh`, reasoning effort `xhigh`).
 
 ## Key features
 
@@ -244,7 +244,7 @@ rule and approve each invocation manually.
 /adversarial-review plan                  # force plan review
 /adversarial-review code                  # force code review
 /adversarial-review path/to/f             # review a specific file
-/adversarial-review model:gemini-4-argon-high # specify agy model
+/adversarial-review model:gemini-4-neon-xhigh # specify agy model
 $adversarial-review self                   # Codex reviews directly; no agy/subagent
 $adversarial-review self code              # self-review local code changes
 $adversarial-review self <target>          # self-review an explicit target
@@ -283,7 +283,7 @@ can fall through to the external Steps 1–9.
 
 **Antigravity execution exits with model error.**
 Ensure `GEMINI_API_KEY` is exported or Antigravity CLI is authenticated.
-Run `agy models` to confirm `gemini-4-argon-high` is available with your authentication.
+Run `agy models` to confirm `gemini-4-neon-xhigh` is available with your authentication.
 Override with `/adversarial-review model:<name>`.
 
 **Permission prompts on every action.**

@@ -79,7 +79,7 @@ loop runs up to five rounds, or until the reviewer emits `VERDICT: APPROVED`.
 - **Runner subagent.** Executes `agy`, validates prompt contracts and
   transcripts via `scripts/runner_contract.py`, handles the single bounded
   non-timeout/non-429 retry, and returns a compact result JSON path.
-- **Reviewer (Antigravity, `gemini-4-argon-high`, effort high).** External AI
+- **Reviewer (Antigravity, `gemini-4-neon-xhigh`, effort xhigh).** External AI
   process invoked per round in `agy` plan mode (`§9.7`).
 - **User.** Reads the verbatim review Codex shows each round and
   accepts/rejects the final result.
@@ -123,7 +123,7 @@ The diagram collapses retries and round counting; for exact ordering see
 
 An adversarial review from the *same* model as the writer tends toward
 validation bias. Running the review through a different model family
-(Antigravity CLI with `gemini-4-argon-high`, effort high) reduces shared blind
+(Antigravity CLI with `gemini-4-neon-xhigh`, effort xhigh) reduces shared blind
 spots. The cost is an external dependency and a CLI-level integration — which
 is what most of this document manages. Self mode is an explicit convenience
 trade-off: it preserves the rubric and review discipline when external execution
@@ -291,6 +291,11 @@ success does not guarantee prompt execution or a complete review.
   for directory enumeration); omitting it leaves the envelope at `status=ERROR`
   even if the reviewer later recovers. Every prompt states this explicitly and
   `scripts/runner_contract.py` checks it before launch (`§4.17`).
+- Effort-suffixed model IDs reject mismatched `--effort` flags (for example,
+  `--model gemini-4-argon-high --effort xhigh` fails with a model-selection
+  conflict). The skill passes `AGY_EFFORT: xhigh` for default
+  `gemini-4-neon-xhigh` and omits `AGY_EFFORT` (and `--effort`) when `AGY_MODEL`
+  is overridden via `model:<name>`.
 
 ---
 
@@ -786,7 +791,7 @@ EOF
 
 cd "${REPO_ROOT}" && timeout 2400 agy --print "$(cat /tmp/agy-prompt-${REVIEW_ID}.md)" \
   --add-dir "${REPO_ROOT}" \
-  --model gemini-4-argon-high --effort high --mode plan \
+  --model gemini-4-neon-xhigh --effort xhigh --mode plan \
   --dangerously-skip-permissions \
   --output-format json --print-timeout 40m \
   > /tmp/agy-stdout-${REVIEW_ID}.jsonl \
@@ -840,7 +845,7 @@ EOF
 cd "${REPO_ROOT}" && timeout 2400 agy --print "$(cat /tmp/agy-resume-prompt-${REVIEW_ID}.md)" \
   --conversation "${CONVERSATION_ID}" \
   --add-dir "${REPO_ROOT}" \
-  --model gemini-4-argon-high --effort high --mode plan \
+  --model gemini-4-neon-xhigh --effort xhigh --mode plan \
   --dangerously-skip-permissions \
   --output-format json --print-timeout 40m \
   > /tmp/agy-stdout-${REVIEW_ID}.jsonl \
@@ -864,7 +869,7 @@ grep -E '^VERDICT:' /tmp/agy-review-${REVIEW_ID}.md   # expect VERDICT: APPROVED
 timeout 60 agy --print "Reply with VERDICT: APPROVED" \
   --conversation 00000000-0000-0000-0000-000000000000 \
   --add-dir "${REPO_ROOT}" \
-  --model gemini-4-argon-high --effort high --mode plan \
+  --model gemini-4-neon-xhigh --effort xhigh --mode plan \
   --dangerously-skip-permissions \
   --output-format json --print-timeout 30s \
   > /tmp/agy-bad-resume.stdout \
