@@ -6,8 +6,8 @@ arguments.
 
 ## Hard boundaries
 
-1. Perform the review in the current main Codex thread. Do not delegate review
-   judgment to another agent or model.
+1. Perform the review inside the selected Codex worker. Review judgment stays
+   in that worker for the duration of the review.
 2. Never invoke `agy`, `codex exec`, `references/runner.md`,
    `scripts/runner_contract.py`, an Agent/reviewer subagent, or any other
    external model. Do not create or read `/tmp/agy-*` artifacts.
@@ -47,7 +47,9 @@ ask the user to choose one target.
    are empty inspect branch commits against the detected base branch.
 3. For a specific file, inspect its relevant diff and the minimum surrounding
    code needed to test concrete hypotheses. For a plan, inspect the referenced
-   plan and repository constraints it relies on.
+   plan and repository constraints it relies on. Follow the supplied Git view
+   for supporting reads. A staged review uses the pinned index manifest and
+   a committed review uses its pinned commit tree.
 4. If the user asks to compare implementation with a plan, trace every plan
    promise to implementation evidence and report omissions or unsafe
    deviations.
@@ -79,13 +81,9 @@ Exclude style, naming, formatting, vague hardening, and speculative concerns
 without a reproducible trigger. Prefer one strong finding over several weak
 ones.
 
-After the static pass, run targeted tests, type checks, lint, or builds only
-when they are safe, relevant to a concrete hypothesis, and permitted by the
-repository instructions. For local uncommitted changes, run only commands known
-not to rewrite tracked files. Do not install or update dependencies merely to
-make verification possible. Record every command and outcome. Re-check the
-worktree after verification and report any generated changes; do not silently
-clean or discard them.
+The worker uses static inspection. Summarize the inspected diff, files, and
+relevant call paths in Verification. The caller may independently run targeted
+tests, type checks, or builds and report their outcomes separately.
 
 ## Report format
 

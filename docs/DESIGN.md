@@ -71,7 +71,7 @@ If you are about to modify the skill:
 
 `adversarial-review` is a Codex skill with two backends. With the standalone
 `self` argument, Codex takes a terminal branch before any external setup and
-performs a read-only adversarial review in the current thread. Otherwise Codex
+dispatches a read-only review to a fresh Codex worker. Otherwise Codex
 (the "lead/master") writes an adversarial review prompt to a temp file,
 launches `agy --print` with that file's contents as one prompt argument, and
 extracts `.response` from the JSON result. Codex then shows the external review
@@ -83,9 +83,8 @@ five rounds, or until the reviewer emits `VERDICT: APPROVED`.
 
 - **Lead (Codex).** Orchestrator. Reads `SKILL.md`, runs the Bash /
   Write / Read / Edit tools, authors the fixes, decides when to stop.
-- **Self reviewer (Codex, opt-in).** The same current thread applies the
-  adversarial rubric directly. It does not delegate, invoke agy, or apply
-  fixes.
+- **Self reviewer (Codex, opt-in).** One worker applies the adversarial rubric
+  directly using the chosen Codex model and effort. It returns one report.
 - **Reviewer (Antigravity, `claude-opus-5-5-high`, high reasoning effort).** External AI process invoked per round. Receives
   the adversarial prompt, reads repo/plan content in agy plan mode,
   and emits a structured review with `VERDICT:`. See §9.7 for the
@@ -98,7 +97,7 @@ five rounds, or until the reviewer emits `VERDICT: APPROVED`.
 ```mermaid
 flowchart TD
     START{standalone self token?}
-    START -- yes --> SELF[self-review in current Codex thread]
+    START -- yes --> SELF[self-review in a fresh Codex worker]
     SELF --> SDONE([return report])
     START -- no --> A[launch: agy --output-format json]
     A --> B{checks: exit, stderr, review file}
@@ -1591,7 +1590,7 @@ rg -n 'This is still the one and only retry' references/runner.md
 # read-only ENOENT signature guarded by deterministic fixtures.
 rg -n 'RECOVERABLE_READ_ERROR_CANDIDATE=true' references/runner.md
 rg -n 'scripts/runner_contract.py' SKILL.md references/runner.md
-rg -n 'the ONLY cases where a non-`SUCCESS` JSON status may' references/runner.md
+rg -n '^non-`SUCCESS` JSON status may produce `result=success`\.$' references/runner.md
 
 # Executable contract tests cover exit code, canonical containment, required
 # evidence, successful same-filename recovery, transcript errors/mismatch, and
@@ -1599,12 +1598,12 @@ rg -n 'the ONLY cases where a non-`SUCCESS` JSON status may' references/runner.m
 # captured-model bootstrap propagation, report labels, and no-effort runner
 # command without invoking agy.
 python3 scripts/test_runner_contract.py
-# expect: 26 tests, OK
+# expect: 30 tests, OK
 
-# The self dispatcher must remain terminal and read-only before every
-# external-backend action.
+# The self dispatcher must launch one read-only worker before any external
+# backend action.
 python3 scripts/test_self_mode_contract.py
-# expect: 5 tests, OK
+# expect: 6 tests, OK
 ```
 
 ### §7.6. Cleanup smoke artifacts
@@ -1967,25 +1966,17 @@ to contain `self` cannot silently change backends.
 
 ### §13.2. Terminal early dispatch
 
-The self dispatcher is intentionally before placeholder resolution and Step 1.
-This placement is a safety boundary, not a presentation choice: once `self` is
-selected, no REVIEW_ID, runner path, subagent, agy check, or `/tmp/agy-*`
-artifact is needed. The workflow must stop on target-resolution, inspection, or
-verification failure; falling back to the external backend would violate the
-user's explicit backend selection.
-
-`model:*` is rejected rather than ignored because it expresses a conflicting
-request for an external reviewer. The deterministic
-`scripts/test_self_mode_contract.py` guard makes dispatcher ordering and the
-no-fallthrough wording load-bearing.
+The `self` dispatcher runs before external placeholder resolution and Step 1.
+It pins a target and launches one Codex worker without inherited conversation.
+It uses `codex-model:*` and `effort:*` for worker configuration while `model:*`
+continues to select Antigravity. A worker failure ends the review.
+`scripts/test_self_mode_contract.py` checks dispatcher ordering and separation.
 
 ### §13.3. Read-only self review
 
-Self mode separates review from remediation. It does not inherit the external
-backend's automatic Step-6 fixes because the same thread is already serving as
-reviewer and because a review request does not imply authorization to edit the
-user's worktree. A later explicit implementation request can authorize fixes
-as a separate task.
+The worker performs static inspection and returns a report. The parent can
+act on the findings when the user authorized implementation. Each new diff
+requires its own review.
 
 ### §13.4. Scope and output
 
@@ -1997,11 +1988,9 @@ actionable finding produces `VERDICT: REVISE`.
 
 ### §13.5. Deliberate limitation
 
-Self mode cannot remove same-model validation bias; §1's rationale for the
-external backend still holds. Its value is predictable no-external-reviewer
-execution, lower orchestration overhead, and direct use of Codex's repository
-access. The report names itself “Self Adversarial Review” so the source of
-judgment is not confused with independent Antigravity approval.
+A clean worker context keeps inspection details out of the parent conversation.
+The configured model can differ from the parent's. The report header identifies
+the review as a Codex self review so approvals remain attributable by backend.
 
 
 ## §14. HTTP 429 is terminal (2026-10-30)

@@ -15,18 +15,17 @@ Orientation for AI coding agents working on this repo.
 A Codex skill with two adversarial-review backends. The default backend writes
 an adversarial prompt, launches Antigravity CLI (agy) (model
 `claude-opus-5-5-high`, with high reasoning effort), shows the findings, applies
-fixes, and iterates up to 5 rounds. The standalone `self` argument instead
-keeps review judgment in the current Codex thread and never launches agy or a
-reviewer subagent. This is **not a regular application** — the runtime product
-is an instruction file (`SKILL.md`), two workflow specs, one deterministic
-runner contract validator, and static regression tests.
+fixes, and iterates up to 5 rounds. The standalone `self` argument runs a
+read-only review in one isolated Codex worker. The runtime product consists of
+`SKILL.md`, workflow references, a runner contract validator, and regression tests.
 
 ## Where to look
 
 - **README.md** — user-facing: install, permissions, troubleshooting.
 - **SKILL.md** — the instruction template Codex executes. Uses `${PLACEHOLDER}` syntax for runtime substitution (not shell variables). Step ordering is load-bearing.
-- **references/self-review.md** — terminal self-review workflow: local target
-  resolution, review method, and report contract.
+- **references/self-worker.md** — terminal dispatcher for the isolated Codex worker.
+- **references/self-review.md** — review scope, method, and report contract used
+  directly by the worker.
 - **scripts/runner_contract.py** — standard-library-only fail-closed validation
   for prompt structure and the narrowly allowlisted recovered-read signature.
 - **docs/DESIGN.md** — the "why" behind every non-obvious decision, rejected alternatives, verification protocol (§7 smoke tests), and the update protocol (§10). Read §10 before modifying SKILL.md.
@@ -38,7 +37,7 @@ runner contract validator, and static regression tests.
 - Don't remove the session marker `<!-- ADVERSARIAL-REVIEW-SESSION: ${REVIEW_ID}-${ATTEMPT_ID} -->` from prompt templates — the session-id fallback depends on it (§4.1b).
 - Don't add silent-recovery fallbacks. The skill's explicit preference is fail-closed over masked failure (§6.7, §6.8).
 - Keep the standalone `self` dispatcher before the placeholder note and Step 1.
-  It must stop before any runner, subagent, agy, or `/tmp/agy-*` action.
+  Keep its single Codex worker separate from the external runner and artifacts.
 
 ## Verifying a change
 
@@ -50,24 +49,23 @@ runner contract validator, and static regression tests.
 
 ## Architecture
 
-The external backend runs in two processes; the self backend remains entirely
-in the current main process:
+Each backend keeps review inspection in its own worker:
 
 **Main orchestrator** (`SKILL.md`, main Codex thread): mode detection, REVIEW_ID, REPO_ROOT capture, review-material prep (Steps 1-3), review display (Step 5), code fixes (Step 6), final summary (Step 8), cleanup (Step 9), and round counting.
 
-**Self backend** (`references/self-review.md`, current main Codex thread):
-terminal early branch before Step 1. It resolves an explicit or auto-detected
-target, performs read-only adversarial inspection, and optionally runs targeted
-checks.
+**Self backend** (`references/self-worker.md`): terminal early branch before
+Step 1. The main thread pins the review scope and starts one Codex worker with
+the chosen model and effort. The worker follows `references/self-review.md`
+and returns the static review report.
 
 **Runner subagent** (`references/runner.md`, dispatched via Agent subagent tool): validates that the prompt contains the required static-review-only policy and absolute repository context, builds the launch prompt with per-attempt session marker, invokes Antigravity (`agy` CLI with the selected `AGY_MODEL`; default `claude-opus-5-5-high`, without an explicit effort flag) with layered workspace binding, runs strict checks on the result, captures the conversation id via two-tier lookup (primary single-JSON `conversation_id`, secondary transcript content-match under `~/.gemini/antigravity-cli/brain/`), and spends one internal retry on any retryable failure. Security-critical prompt validation and the narrow marker-bound missing-file completion predicate are deterministic code in `scripts/runner_contract.py`, with negative fixtures in `scripts/test_runner_contract.py`.
 
 **Why the split:** Every Antigravity invocation produces a stdout JSON object, a stderr file, and a transcript under `~/.gemini/antigravity-cli/brain/`. Keeping these inside the subagent means the main thread's context never sees them — only the final review markdown (~5K) flows back. This eliminates context residue across review rounds.
 
 **Boundary invariants:**
-- Self mode never invokes agy, the runner, `codex exec`, or any reviewer or
-  delegation subagent, and never falls through to Steps 1–9.
-- Self mode is read-only.
+- Self mode uses one Codex worker without inherited conversation. It never
+  invokes agy, the external runner, or `codex exec`, and never enters Steps 1–9.
+- The self reviewer is read-only and does not delegate.
 - Main never reads `/tmp/agy-stdout-*`, `/tmp/agy-stderr-*`, or any rollout file directly.
 - Subagent never interprets findings, applies fixes, or decides whether to start another round.
 - The review file at `/tmp/agy-review-${REVIEW_ID}.md` is the sole artifact that crosses the boundary.
