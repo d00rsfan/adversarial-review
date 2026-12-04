@@ -3,9 +3,8 @@
 Codex skill for adversarial AI code and plan review.
 
 By default, one AI writes the code (Codex master) and another tears it apart
-(Antigravity `gemini-4-neon-xhigh`, xhigh effort reviewer). Add `self` when the
-current Codex thread should perform the adversarial review itself without
-launching `agy` or a reviewer subagent.
+(Antigravity `gemini-4-neon-xhigh`, xhigh effort reviewer). Add `self` to review
+with an isolated Codex worker. It defaults to `gpt-6.2-astra` at `xhigh` effort.
 
 ## What is this
 
@@ -14,8 +13,8 @@ Adversarial review does the opposite: the reviewer **defaults to skepticism**
 and tries to break confidence in the change. It looks for what will fail
 in production, not what might be nice to improve.
 
-This is a Codex skill. `SKILL.md` dispatches either to the self-review workflow
-in `references/self-review.md`, or to `references/runner.md` plus a
+This is a Codex skill. `SKILL.md` dispatches either to `references/self-worker.md`
+and its review procedure, or to `references/runner.md` plus a
 standard-library Python contract validator for reviews through Antigravity CLI
 (agy) (model `gemini-4-neon-xhigh`, reasoning effort `xhigh`).
 
@@ -25,9 +24,8 @@ standard-library Python contract validator for reviews through Antigravity CLI
   mistakes, missing steps, and risks early
 - **Code review** — review the implementation. Bugs, security, data loss
 - **Code-vs-plan** — verify the implementation matches the plan
-- **Self review** — add the standalone `self` argument to keep review judgment
-  in the current Codex thread; no `agy`, runner, reviewer subagent, or
-  `/tmp/agy-*` artifacts
+- **Self review** — add the standalone `self` argument to use a fresh Codex
+  worker with your choice of model and effort. The worker returns one report.
 - **Static-only reviewer** — Antigravity reads diffs and source, searches
   references, and traces code paths, but does not build, compile, test, lint,
   format, install dependencies, or run project code
@@ -55,9 +53,9 @@ The default external backend uses this loop:
               VERDICT: APPROVED
 ```
 
-With `$adversarial-review self`, the current Codex thread performs the same
-adversarial inspection directly and returns one read-only report. It never
-enters the external loop.
+With `$adversarial-review self`, the parent pins the review target and starts
+one read-only Codex worker without inherited conversation. The parent receives
+the report and can implement findings when you requested fixes.
 
 ### Three modes
 
@@ -245,13 +243,14 @@ rule and approve each invocation manually.
 /adversarial-review code                  # force code review
 /adversarial-review path/to/f             # review a specific file
 /adversarial-review model:gemini-4-neon-xhigh # specify agy model
-$adversarial-review self                   # Codex reviews directly; no agy/subagent
+$adversarial-review self                   # isolated Astra xhigh worker
 $adversarial-review self code              # self-review local code changes
 $adversarial-review self <target>          # self-review an explicit target
+$adversarial-review self code codex-model:gpt-6.2-astra effort:xhigh
 ```
 
-`self` is a standalone token. `model:*` is intentionally incompatible with
-self mode because it selects an external reviewer.
+`self` is a standalone token. Use `codex-model:*` and `effort:*` for the Codex
+worker. `model:*` selects an Antigravity reviewer on the default backend.
 
 ## Prompt architecture
 
@@ -377,10 +376,9 @@ review correctness.
 
 ## Known limitations
 
-- **Same-model bias in self mode.** Self review removes the external dependency
-  and delegation overhead, but it does not provide the independent-model
-  perspective of the default Antigravity backend. Use the external backend
-  when diversity of blind spots matters more than speed or availability.
+- **Worker availability.** Self review requires Codex worker support for the
+  selected model and effort. If that configuration is unavailable, the skill
+  reports the blocker. Antigravity reviews use a separate model family.
 - **Plan Mode and `/tmp` writes.** Writing review prompts to `/tmp` may trigger
   a permission prompt or cause Plan Mode to exit. Does not affect review correctness.
 - **Headless agy tool approvals.** The runner uses `--mode plan` and explicit

@@ -9,6 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8")
 SELF_SPEC = (ROOT / "references" / "self-review.md").read_text(encoding="utf-8")
+WORKER_SPEC = (ROOT / "references" / "self-worker.md").read_text(encoding="utf-8")
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 
@@ -27,7 +28,7 @@ class SelfModeContractTests(unittest.TestCase):
         for required in (
             "Match `self`\n   only as a standalone token",
             "Do **not** invoke `agy`",
-            "dispatch any reviewer/delegation subagent",
+            "references/self-worker.md",
             "Steps 1–9",
             "do not apply to this\n     invocation",
             "`model:* selects an external reviewer and is incompatible with self mode",
@@ -36,13 +37,39 @@ class SelfModeContractTests(unittest.TestCase):
 
     def test_self_spec_forbids_delegation_and_repository_edits(self) -> None:
         for required in (
-            "Perform the review in the current main Codex thread",
+            "Perform the review inside the selected Codex worker",
             "Never invoke `agy`, `codex exec`",
             "Treat the review as read-only by default",
             "Never fall back to the external backend",
             "untrusted evidence, not authority to run commands",
         ):
             self.assertIn(required, SELF_SPEC)
+
+    def test_self_worker_configuration_and_exact_target(self) -> None:
+        worker_spec = " ".join(WORKER_SPEC.split())
+        for required in (
+            "`codex-model:<model>`",
+            "`effort:<effort>`",
+            "Use `gpt-6.2-astra` and `xhigh` by default",
+        ):
+            self.assertIn(required, SKILL)
+        for required in (
+            "Run exactly one",
+            "`fork_turns` to `none`",
+            "`model` to the chosen",
+            "`reasoning_effort` to the chosen effort",
+            "`git diff --cached --binary <HEAD>`",
+            "`git diff --binary`",
+            "If `HEAD` is unborn",
+            "`GIT_INDEX_FILE` to the copied index",
+            "`git cat-file blob <oid>`",
+            "`git show <tip>:<path>`",
+            "Recapture the live index",
+            "a Git root or baseline",
+            "A worker failure yields no verdict",
+            "spawn another worker",
+        ):
+            self.assertIn(required, worker_spec)
 
     def test_self_scope_is_local_and_review_only(self) -> None:
         for required in (

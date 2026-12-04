@@ -1,13 +1,13 @@
 ---
 name: adversarial-review
-description: Adversarial code/plan review with two backends. By default Antigravity (model gemini-4-neon-xhigh, effort xhigh) reviews and Codex fixes iteratively; add the standalone self argument for a Codex-only review that never launches agy or a reviewer subagent. Auto-detects plan/code/code-vs-plan mode.
+description: Adversarial code and plan review. The default uses Antigravity (Gemini 4 Neon xhigh) for iterative review. Add the standalone self argument for a read-only Codex worker review with configurable model and effort. Auto-detects plan, code, or code-vs-plan scope.
 ---
 
 # Adversarial Code Review
 
-> **Platform:** Codex CLI only. The default backend orchestrates Codex ↔ Antigravity interaction, where Codex is the executor and Antigravity is the external reviewer. The `self` backend keeps the entire review in the current Codex thread and never launches Antigravity or a reviewer subagent. Running the default backend from Antigravity CLI (agy) itself creates a recursive loop — Antigravity would try to launch itself. If you are Antigravity — do NOT invoke this skill; perform the review directly.
+> **Platform:** Codex with worker tools. The default backend orchestrates Codex ↔ Antigravity interaction. The `self` backend uses a single Codex worker and requires no Antigravity access. If you are acting as the Antigravity reviewer, perform the supplied review directly to avoid recursion.
 
-Runs an adversarial review through an external AI model by default (Antigravity CLI, model `gemini-4-neon-xhigh`) or through the current Codex thread when the standalone `self` argument is present. Auto-detects what to review: **plan** or **code**. The default external backend fixes issues and resubmits until approved, for a maximum of 5 rounds. The self backend is review-only unless the user separately asks for implementation.
+Runs an adversarial review through Antigravity by default. A standalone `self` argument uses a Codex worker. The Antigravity workflow fixes issues and resubmits for up to five rounds. The self workflow returns a read-only report. Remediation requires an implementation request.
 
 ---
 
@@ -17,15 +17,15 @@ Runs an adversarial review through an external AI model by default (Antigravity 
 - `/adversarial-review plan` — force plan review
 - `/adversarial-review code` — force code review
 - `/adversarial-review <file-path>` — review a specific file (argument contains `/` or `.`)
-- `$adversarial-review self [plan|code|<target>]` — current Codex reviews the explicit or auto-detected target directly; never run `agy` or a reviewer subagent
+- `$adversarial-review self [plan|code|<target>]` — one Codex worker reviews the explicit or auto-detected target. Defaults to `gpt-6.2-astra` with `xhigh` reasoning. Override with `codex-model:<model>` and `effort:<effort>`.
 - Override model: `/adversarial-review model:gemini-4-neon-xhigh` (argument with `model:` prefix)
 
 ## Instructions
 
 ### Early dispatcher: `self`
 
-Run this dispatcher **before** resolving placeholders, generating IDs, checking
-for `agy`, resolving runner paths, dispatching a subagent, or executing Step 1.
+Run this dispatcher **before** resolving external placeholders, generating
+Antigravity IDs, checking for `agy`, or executing Step 1.
 
 1. Parse the invocation arguments as whitespace-delimited tokens. Match `self`
    only as a standalone token; a path or free-text argument that merely
@@ -35,20 +35,14 @@ for `agy`, resolving runner paths, dispatching a subagent, or executing Step 1.
 3. If `self` is present:
    - If any argument matches `^model:.+$`, stop with:
      `model:* selects an external reviewer and is incompatible with self mode; remove one of them.`
-   - Remove the `self` control token; preserve all remaining arguments, in
-     order, as `SELF_TARGET`.
-   - Resolve `references/self-review.md` from the skill installation in this
-     priority order: (1) `~/.codex/skills/adversarial-review/references/self-review.md`,
-     (2) the first
-     `~/.codex/plugins/cache/*/*/*/skills/adversarial-review/references/self-review.md`,
-     (3) `references/self-review.md` under the current repository root when
-     developing this skill. If none is readable, abort and tell the user to
-     reinstall or update the skill.
-   - Read the resolved file completely and follow it with `SELF_TARGET` as its
-     input.
-   - Do **not** invoke `agy`, execute `references/runner.md` or
-     `scripts/runner_contract.py`, dispatch any reviewer/delegation subagent,
-     create `/tmp/agy-*` files, or enter the external review loop.
+   - Remove `self`, `codex-model:<model>`, and `effort:<effort>` from the
+     arguments. Preserve the remaining arguments, in order, as `SELF_TARGET`.
+     Reject duplicate, empty, or unsupported model and effort overrides.
+   - Read [references/self-worker.md](references/self-worker.md) next to this
+     skill and follow it. Pass the requested model and effort to the worker
+     tool. Use `gpt-6.2-astra` and `xhigh` by default.
+   - Do **not** invoke `agy` or `codex exec`, use `references/runner.md` or
+     `scripts/runner_contract.py`, touch `/tmp/agy-*`, or start the external loop.
    - Stop when the self-review workflow finishes. The placeholder note,
      Steps 1–9, and the external-backend Rules below do not apply to this
      invocation.
