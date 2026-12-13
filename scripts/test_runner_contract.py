@@ -9,7 +9,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from runner_contract import RECOVERED_READ_WARNING, rate_limit_reason, validate_prompt, validate_recovered_read
+from runner_contract import RECOVERED_READ_WARNING, rate_limit_reason, review_verdict, validate_prompt, validate_recovered_read
 
 
 ROOT = "/work/repo"
@@ -23,6 +23,8 @@ def prompt(history: str = "") -> str:
     suffix = f"\n## Previous review rounds\n{history}" if history else ""
     return f"""<review_method>
 Perform a static review only.
+Complete the review yourself in this invocation. Do not delegate or call subagent tools.
+Use tool calls for inspection and emit the completed review as your only message.
 Do NOT execute any command whose purpose is to verify, build, or run the project.
 Do not add a Verification section or report commands/checks as if you performed them.
 Every `find_by_name` call MUST include a non-empty `Pattern`; use `Pattern: "*"` to enumerate a directory.
@@ -59,6 +61,24 @@ class RateLimitTests(unittest.TestCase):
     def test_other_failures_remain_eligible_for_existing_retry(self) -> None:
         for error in ("HTTP 503", "connection reset", "Agent execution terminated due to error.", "1429 records"):
             self.assertIsNone(rate_limit_reason(json.dumps({"status": "ERROR", "error": error}), ""))
+
+
+class ReviewVerdictTests(unittest.TestCase):
+    def test_progress_only_response_is_incomplete(self) -> None:
+        self.assertIsNone(review_verdict(
+            "Checking the original implementation before finalizing findings."
+        )[0])
+
+    def test_verdict_must_be_unique_and_terminal(self) -> None:
+        self.assertEqual(review_verdict(REVIEW)[0], "APPROVED")
+        self.assertIsNone(review_verdict(REVIEW + "I will finish later.")[0])
+        self.assertIsNone(review_verdict("VERDICT: REVISE\n" + REVIEW)[0])
+
+    def test_revise_requires_actionable_finding(self) -> None:
+        self.assertEqual(review_verdict(
+            "Findings\n[severity: medium] Incorrect mapping\nVERDICT: REVISE\n"
+        )[0], "REVISE")
+        self.assertIsNone(review_verdict("VERDICT: REVISE")[0])
 
 
 class PromptContractTests(unittest.TestCase):
@@ -116,6 +136,13 @@ class PromptContractTests(unittest.TestCase):
         body = prompt().replace(
             f"Absolute repository root: {ROOT}",
             f"Absolute repository root: {ROOT}sitory",
+        )
+        valid, _ = validate_prompt(body, ROOT, "initial", REVIEW_ID)
+        self.assertFalse(valid)
+
+    def test_missing_single_reviewer_contract_is_rejected(self) -> None:
+        body = prompt().replace(
+            "Complete the review yourself in this invocation. Do not delegate or call subagent tools.\n", ""
         )
         valid, _ = validate_prompt(body, ROOT, "initial", REVIEW_ID)
         self.assertFalse(valid)

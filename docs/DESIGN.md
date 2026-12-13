@@ -449,17 +449,19 @@ considered**, **Chosen because**, and **Trade-offs accepted**.
 
 ### §4.7. Semantic VERDICT + findings check (no byte threshold)
 
-- **Decision.** Require a line matching `^VERDICT: (APPROVED|REVISE)$`; for
-  `REVISE`, also require at least one line matching
-  `\[severity:\s*(critical|high|medium)`.
-- **Where in SKILL.md.** Step 5; `references/runner.md` R4.3.
-- **Context.** Byte-size heuristics reject terse `APPROVED` responses and
-  allow empty `REVISE` verdicts that cause infinite no-op loops.
-- **Alternatives considered.** *Byte threshold or `VERDICT:`-only check.*
-  Rejected as above.
-- **Chosen because.** Validates semantic review structure directly.
-- **Trade-offs accepted.** Relies on reviewer adherence to the finding marker
-  format (`§9.3`).
+- **Decision.** The reviewer inspects the scope directly and emits the
+  completed review as its only message. It does not delegate inspection.
+  The same deterministic validator requires exactly one verdict on the
+  final non-blank line of both normal and recovered reviews. For `REVISE`,
+  it also requires a structured actionable finding.
+- **Where.** `SKILL.md` prompt templates and Step 5,
+  `references/runner.md` R4.3, and `scripts/runner_contract.py review`.
+- **Context.** Antigravity can exit successfully after emitting a status
+  update about delegated inspection. A successful execution envelope says
+  nothing about a review verdict. Delegation and repeated file reads can
+  make such an incomplete run expensive.
+- **Trade-off.** A progress-only result follows the existing single-retry
+  rule and remains a failure if the retry returns no valid verdict.
 
 ### §4.8. Strict check order: rate-limit → diagnostic JSON → timeout → exit → stderr → JSON → review → ID capture
 

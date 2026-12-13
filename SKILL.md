@@ -181,6 +181,9 @@ repository root. If its path was not supplied, locate it before reading it.
 
 <review_method>
 Perform a static review only.
+Complete the review yourself in this invocation. Do not delegate or call subagent tools.
+Use tool calls for inspection and emit the completed review as your only message.
+Use focused searches and line ranges around the affected code, and reuse prior tool results.
 Your evidence-gathering is limited to:
 - the exact read-only `git diff` commands supplied in <task>, when present;
 - reading and searching repository files;
@@ -288,6 +291,9 @@ repository root. If its path was not supplied, locate it before reading it.
 
 <review_method>
 Perform a static review only.
+Complete the review yourself in this invocation. Do not delegate or call subagent tools.
+Use tool calls for inspection and emit the completed review as your only message.
+Use focused searches and line ranges around the affected code, and reuse prior tool results.
 Your evidence-gathering is limited to:
 - the exact read-only `git diff` commands supplied in <task>, when present;
 - reading and searching repository files;
@@ -586,18 +592,10 @@ Dispatch based on `result`:
 
 **1. Read the review file.** Read `/tmp/agy-review-${REVIEW_ID}.md`.
 
-**2. Semantic sanity checks.** The file MUST pass all of these:
-
-- Exists and is non-empty.
-- Contains a line exactly matching `^VERDICT: (APPROVED|REVISE)$`.
-- If verdict is `REVISE` → file must also contain at least one line matching `\[severity:\s*(critical|high|medium)` (i.e. at least one structured finding).
-
-If any check fails → this is a **launch failure** (model produced no actionable review):
-
-- Show the user the `/tmp/agy-stderr-${REVIEW_ID}.txt` contents (if any) AND the raw review file.
-- Offer ONE retry of Step 4 (re-launch the same round). Retry does NOT consume the round counter — the round counter advances only when a valid review is produced.
-- Track the retry counter in your **current round's** reasoning only. The counter resets at the start of every new round.
-- After a failed retry → hard abort the skill. Do NOT route to the Step 7 fresh-exec fallback (that path is for resume failures in rounds 2+, and depends on prior-round content).
+**2. Require the runner's validated verdict.** The runner verifies that the
+review ends with exactly one verdict and that a `REVISE` has a structured
+finding. An Antigravity `SUCCESS` envelope without a verdict is an incomplete
+review. Honor the runner's terminal result and retry budget.
 
 **3. Show the review to the user. This is mandatory and blocking.**
 
@@ -654,6 +652,9 @@ Write `/tmp/agy-resume-body-${REVIEW_ID}.md` containing:
 ```
 <review_method>
 Perform a static review only.
+Complete the review yourself in this invocation. Do not delegate or call subagent tools.
+Use tool calls for inspection and emit the completed review as your only message.
+Use focused searches and line ranges around the affected code, and reuse prior tool results.
 Your evidence-gathering is limited to:
 - the exact read-only `git diff` commands supplied in <task>, when present;
 - reading and searching repository files;

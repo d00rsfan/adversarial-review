@@ -59,6 +59,8 @@ def validate_prompt(
         return False, str(exc)
     required = (
         "Perform a static review only.",
+        "Complete the review yourself in this invocation. Do not delegate or call subagent tools.",
+        "Use tool calls for inspection and emit the completed review as your only message.",
         "Do NOT execute any command whose purpose is to verify, build, or run the project.",
         "Do not add a Verification section or report commands/checks as if you performed",
         "Every `find_by_name` call MUST include a non-empty `Pattern`; use `Pattern: \"*\"` to enumerate a directory.",
@@ -73,6 +75,18 @@ def validate_prompt(
     if sum(line.rstrip("\r") == root_line for line in trusted.splitlines()) != 1:
         return False, "trusted prompt header repository root is missing, duplicated, or mismatched"
     return True, "prompt contract satisfied"
+
+
+def review_verdict(response: str) -> tuple[str | None, str]:
+    """A completed CLI turn still needs one terminal review verdict."""
+    response = response.rstrip()
+    matches = list(VERDICT_RE.finditer(response))
+    if len(matches) != 1 or matches[0].end() != len(response):
+        return None, "review must end with exactly one verdict"
+    verdict = matches[0].group(1)
+    if verdict == "REVISE" and not SEVERITY_RE.search(response):
+        return None, "REVISE response has no actionable severity"
+    return verdict, "review verdict validated"
 
 
 def rate_limit_reason(stdout: str, stderr: str) -> str | None:
@@ -233,11 +247,9 @@ def validate_recovered_read(args: argparse.Namespace) -> tuple[bool, str, str | 
     ):
         return False, "missing path was supplied by the review task and is not auxiliary", None
 
-    verdict = VERDICT_RE.search(response)
+    verdict, reason = review_verdict(response)
     if verdict is None:
-        return False, "response has no valid verdict", None
-    if verdict.group(1) == "REVISE" and not SEVERITY_RE.search(response):
-        return False, "REVISE response has no actionable severity", None
+        return False, reason, None
 
     try:
         records = _load_records(args.transcript)
@@ -297,6 +309,9 @@ def _parser() -> argparse.ArgumentParser:
     prompt.add_argument("--operation", choices=("initial", "resume", "fresh-exec"), required=True)
     prompt.add_argument("--review-id", required=True)
 
+    review = subparsers.add_parser("review")
+    review.add_argument("--review-file", required=True)
+
     rate_limit = subparsers.add_parser("rate-limit")
     rate_limit.add_argument("--stdout-json", required=True)
     rate_limit.add_argument("--stderr", required=True)
@@ -325,6 +340,13 @@ def main() -> int:
             return 1
         print(json.dumps({"rate_limited": reason is not None, "reason": reason}))
         return 0
+    if args.command == "review":
+        try:
+            verdict, reason = review_verdict(_read_text(args.review_file))
+        except OSError as exc:
+            verdict, reason = None, f"review file is unreadable: {exc}"
+        print(json.dumps({"valid": verdict is not None, "verdict": verdict, "reason": reason}))
+        return 0 if verdict is not None else 1
     if args.command == "prompt":
         try:
             body = _read_text(args.prompt_body)

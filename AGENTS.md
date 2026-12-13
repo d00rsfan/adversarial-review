@@ -7,8 +7,6 @@ Orientation for AI coding agents working on this repo.
 - `master` is the release branch. Every push to `master` deploys a new version.
 - Never commit or push directly to `master` unless the user explicitly requests
   a release/deployment for the current task.
-- All development changes must be pushed to `rc` (or to a development branch
-  created from `rc` and then integrated into `rc`).
 
 ## What this is
 

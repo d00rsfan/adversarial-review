@@ -327,10 +327,15 @@ permission failures, command failures, or arbitrary `invalid_args` errors.
 
 For `OPERATION=resume`, also require a valid `conversation_id` equal to the input `${AGY_CONVERSATION_ID}` before inspecting the verdict; a missing or different id routes to retry with `errors: "resume conversation id changed: requested <input>, got <captured-or-missing>"`. For interrupted-stream recovery, compare against `${RECOVERY_CONVERSATION_ID}` instead. This check MUST run even when the response says `VERDICT: APPROVED`.
 
-Only after the JSON checks pass, Read `/tmp/agy-review-${REVIEW_ID}.md`.
-- File missing or empty → route to retry (Step R5).
-- Does NOT contain a line matching `^VERDICT: (APPROVED|REVISE)$` → route to retry.
-- Verdict is `REVISE` AND file contains NO line matching `\[severity:\s*(critical|high|medium)` → route to retry (reviewer format drift).
+Only after the JSON checks pass, validate the extracted review with:
+
+```bash
+python3 "${RUNNER_CONTRACT_PATH}" review --review-file "/tmp/agy-review-${REVIEW_ID}.md"
+```
+
+Accept only exit 0 with `valid: true` and use the returned `verdict`. A successful
+CLI turn with progress text or a missing final verdict is an incomplete review.
+Include the helper's reason in the diagnostic and route to the one retry in R5.
 
 If `RECOVERY_STALE_STATUS_CANDIDATE=true`, read the exact recovery
 conversation transcript and find the LAST `USER_INPUT` record containing the
@@ -474,6 +479,8 @@ by this compact continuation prompt:
 ```text
 <review_method>
 Perform a static review only.
+Complete the review yourself in this invocation. Do not delegate or call subagent tools.
+Use tool calls for inspection and emit the completed review as your only message.
 Continue to use only the exact read-only git diff commands from the original task plus repository file read/search and static tracing.
 Do NOT execute any command whose purpose is to verify, build, or run the project.
 Do not run tests, builds, compilation, linting, formatting, dependency operations, generators, migrations, project scripts, applications, services, or containers.
@@ -520,7 +527,7 @@ Include the failed-check diagnostic, parsed JSON `status` / `error` when availab
 plus the stderr tail when non-empty (combined ≤500 chars) in `errors`. Do not
 replace a semantic diagnostic such as conversation-id mismatch or missing verdict
 with an empty stderr tail. Timeout results are returned only by R4.0a.
-Fill all 9 fields (set `archived_stdout`/`archived_stderr` only when the archival mv in the OPERATION=resume branch ran, else null; set `user_warning` null; set `verdict` null; set `review_file` to `/tmp/agy-review-${REVIEW_ID}.md` only if that file contains a valid VERDICT line, else null).
+Fill all 9 fields (set `archived_stdout`/`archived_stderr` only when the archival mv in the OPERATION=resume branch ran, else null; set `user_warning` null; set `verdict` null; set `review_file` to `/tmp/agy-review-${REVIEW_ID}.md` only if the review validator accepts it, else null).
 
 ### Step R6: Cleanup
 

@@ -274,6 +274,8 @@ See [examples/review-output.md](examples/review-output.md) for a sample review.
 
 ## Troubleshooting
 
+If Antigravity reports `SUCCESS` and only returns progress text, the review is incomplete. The runner requires one final verdict and allows one retry for this case.
+
 **`self` unexpectedly starts the external reviewer.**
 Update the installed skill and ensure `self` is a standalone invocation token,
 not part of a path or sentence. Run
