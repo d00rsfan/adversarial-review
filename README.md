@@ -4,7 +4,7 @@ Codex skill for adversarial AI code and plan review.
 
 By default, one AI writes the code (Codex master) and another tears it apart
 (Antigravity `gemini-4-neon-xhigh`, xhigh effort reviewer). Add `self` to review
-with an isolated Codex worker. It defaults to `gpt-6.2-astra` at `xhigh` effort.
+with an isolated Codex worker. It defaults to `gpt-6.3-astra` at `xhigh` effort.
 
 ## What is this
 
@@ -246,7 +246,7 @@ rule and approve each invocation manually.
 $adversarial-review self                   # isolated Astra xhigh worker
 $adversarial-review self code              # self-review local code changes
 $adversarial-review self <target>          # self-review an explicit target
-$adversarial-review self code codex-model:gpt-6.2-astra effort:xhigh
+$adversarial-review self code codex-model:gpt-6.3-astra effort:xhigh
 ```
 
 `self` is a standalone token. Use `codex-model:*` and `effort:*` for the Codex

@@ -17,7 +17,7 @@ Runs an adversarial review through Antigravity by default. A standalone `self` a
 - `/adversarial-review plan` — force plan review
 - `/adversarial-review code` — force code review
 - `/adversarial-review <file-path>` — review a specific file (argument contains `/` or `.`)
-- `$adversarial-review self [plan|code|<target>]` — one Codex worker reviews the explicit or auto-detected target. Defaults to `gpt-6.2-astra` with `xhigh` reasoning. Override with `codex-model:<model>` and `effort:<effort>`.
+- `$adversarial-review self [plan|code|<target>]` — one Codex worker reviews the explicit or auto-detected target. Defaults to `gpt-6.3-astra` with `xhigh` reasoning. Override with `codex-model:<model>` and `effort:<effort>`.
 - Override model: `/adversarial-review model:gemini-4-neon-xhigh` (argument with `model:` prefix)
 
 ## Instructions
@@ -40,7 +40,7 @@ Antigravity IDs, checking for `agy`, or executing Step 1.
      Reject duplicate, empty, or unsupported model and effort overrides.
    - Read [references/self-worker.md](references/self-worker.md) next to this
      skill and follow it. Pass the requested model and effort to the worker
-     tool. Use `gpt-6.2-astra` and `xhigh` by default.
+     tool. Use `gpt-6.3-astra` and `xhigh` by default.
    - Do **not** invoke `agy` or `codex exec`, use `references/runner.md` or
      `scripts/runner_contract.py`, touch `/tmp/agy-*`, or start the external loop.
    - Stop when the self-review workflow finishes. The placeholder note,

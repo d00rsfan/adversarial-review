@@ -50,7 +50,7 @@ class SelfModeContractTests(unittest.TestCase):
         for required in (
             "`codex-model:<model>`",
             "`effort:<effort>`",
-            "Use `gpt-6.2-astra` and `xhigh` by default",
+            "Use `gpt-6.3-astra` and `xhigh` by default",
         ):
             self.assertIn(required, SKILL)
         for required in (
